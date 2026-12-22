@@ -192,12 +192,12 @@ export function Sidebar({
           <div className="inc-nav__user-role">{userRole}</div>
         </div>
         <form action={signOutAction}>
-          <button
-            type="submit"
-            aria-label="Sair"
-            style={{ all: "unset", cursor: "pointer", display: "flex" }}
-          >
-            <Icon id="ic-sair" size={16} />
+          {/* Texto visível + cor própria (2026-12-22): o botão era só ícone com
+              `all: unset`, e o ícone (stroke=currentColor) herdava a cor do
+              fundo da barra — existia, mas não se via. */}
+          <button type="submit" className="inc-nav__logout">
+            <Icon id="ic-sair" size={14} />
+            Sair
           </button>
         </form>
       </div>
