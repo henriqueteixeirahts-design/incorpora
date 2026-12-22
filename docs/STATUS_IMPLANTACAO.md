@@ -960,6 +960,18 @@ Recomendação: **(a) agora**, antes de qualquer push; **(b) depois** que a stag
 
 **Troca das senhas do `app_user` e do `postgres`**: vira **manutenção programada, separada, depois da Etapa 4** (`docs/ROTEIRO_TROCA_SENHA_APP_USER.md` continua valendo para ela). Sem a troca, o merge do PR #1 tem como alvo de rollback o deploy de produção anterior ao merge (checklist atualizado; o "D1" deixou de existir).
 
+**Merge do PR #1 — feito, aprovado e estável.**
+- CI do commit f7d8d83 verde nos dois jobs (`test` e `test-rls`). Merge em 22:17 UTC (commit f4e73e3); deploy de produção Ready às 22:18:44 UTC. Alvo de rollback anotado: deploy do commit 6a60219 (`incorpora-6ix617ogp-hts8.vercel.app`), não foi preciso usar.
+- `prisma migrate deploy` aplicou as 3 migrations novas, sem rollback: 56 → 59.
+- Checklist (`docs/CHECKLIST_POS_DEPLOY_LOGIN.md`): **A** 3 migrations aplicadas, total 59. **B** as duas funções novas com `SECURITY DEFINER`, `search_path` vazio e execução só para o `app_user`. **C** idêntica à foto de antes do merge (comissões 0/0/0; vendas 2 linhas, R$ 1.408.000,00, md5 `f649901333b4d09462dfdc931fc29974`). **D** 3 usuários, 0 divergentes, 0 com contagem zero. Alertas operacionais: 0.
+- **Login validado pelo usuário em produção, em janela anônima**: dashboard, Vendas e Carteira carregando, VGV e valores batendo com a foto (R$ 1.408.000,00 nas 2 vendas). Conferência do usuário no banco: 59 migrations, 0 policies, 0 alertas operacionais, nenhum `login-org-resolution-failed`.
+
+**Achado do usuário no teste (UX com impacto de segurança): não há como sair do sistema.** O usuário varreu a barra lateral e o rodapé com o nome (que não abre menu) e não achou logout.
+- Diagnóstico: o botão **existe** no código (`src/app/(app)/sidebar.tsx`, à direita do nome, só ícone `ic-sair`, sem texto), mas está **invisível**. O `style={{ all: "unset" }}` zera a cor do botão, o ícone desenha com `currentColor`, e a cor que sobra é a do próprio fundo da barra: renderizado com o CSS real, cor do ícone `rgb(68, 92, 108)` = fundo `rgb(68, 92, 108)`. Controle: com a cor `var(--inc-text-on-azul)` explícita, o ícone aparece no mesmo lugar (a 226 px, 16×16). O botão continua clicável no escuro, mas ninguém acha.
+- Registrado como pendência (seção 3), vinculada ao redesenho da navegação lateral, e como **PRÉ-REQUISITO do Portal do Cliente**: comprador em computador compartilhado precisa conseguir encerrar a sessão.
+
+**Semana de observação (`RLS_OBSERVE=1`) — lacuna achada antes de ligar.** Do jeito que está, `src/lib/rls-observe.ts` só escreve no log da Vercel (`console.warn`, deduplicado por instância). No plano Hobby o log dura menos de 1 hora. Mesmo motivo da decisão de 2026-11-10 sobre os alertas: "só no log" é invisível. Um "zero ocorrências" no fim dos 7 dias seria um zero de log apagado, não de consulta correta (prova que não pode falhar; ver regra do projeto). Proposta levada ao usuário: gravar cada ocorrência no banco antes de ligar.
+
 ---
 
 ### 2026-11-17 — troca da senha do `app_user` (preparada, não executada) e registro de credenciais
@@ -1182,6 +1194,7 @@ Como a mutação entra: na V3, o motor é alterado dentro do processo de teste (
 | Alerta independente da Vercel (GitHub Actions → Edge Function) | Detecção de falha silenciosa | Código no master (2026-10-22), pg_net recusado; falta configurar segredos (Edge Function + GitHub), publicar a função e o disparo real |
 | Inventário de tabelas por tier | Etapa 4 do RLS | ✅ Versionado em `docs/RLS_INVENTARIO_TIERS.md` (2026-10-22); 3 caminhos ambíguos decididos pelo caminho da aplicação (40/26/18/6) |
 | ~~Staging sem `_prisma_migrations`~~ | Ensaio da Etapa 4 do RLS | ✅ Substituído em 2026-11-09: staging pausada por decisão do usuário; o replay do zero passa a ser o CI na imagem `supabase/postgres` (mesma versão da produção), com as travas das roles do Supabase estritas. `scripts/staging-bootstrap.js` removido |
+| **Botão de sair invisível** (achado do usuário em 2026-12-22, no teste do merge do PR #1) | Todo o app — barra lateral (`src/app/(app)/sidebar.tsx`) | Aberta. **PRÉ-REQUISITO do Portal do Cliente**: comprador em computador compartilhado precisa conseguir encerrar a sessão. Vinculada ao redesenho da navegação lateral. O botão existe, mas o ícone sai com a cor do fundo (`all: unset` + `currentColor`); diagnóstico e controle na seção 1, "2026-12-22". Pede botão com texto "Sair", não só ícone |
 | Padrão recorrente "campo existe no schema, nunca exposto em tela" | Todo o app | Varredura feita em 2026-11-10: `docs/VARREDURA_CAMPOS_SEM_TELA.md` (10 modelos com `isActive` sem desativação, 53 campos sem tela, 15 sem uso nem no servidor). Aguarda decisão de produto |
 
 ---
