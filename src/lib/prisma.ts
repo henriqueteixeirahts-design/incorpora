@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 import { getCurrentOrgId } from "@/lib/tenant-context";
-import { observeQueryWithoutOrg } from "@/lib/rls-observe";
+import { createRlsObserver } from "@/lib/rls-observe";
 import { callSiteFromStack, createOperationalAlertRecorder } from "@/lib/operational-alerts";
 
 const globalForPrisma = globalThis as unknown as {
@@ -60,6 +60,13 @@ export const GLOBAL_CLIENT_IN_TRANSACTION_EVENT = "prisma-global-client-in-trans
  * gravação precisa de caminho próprio (ver docs/STATUS_IMPLANTACAO.md).
  */
 export const recordOperationalAlert = createOperationalAlertRecorder((sql, ...params) => base.$executeRawUnsafe(sql, ...params));
+
+/**
+ * Semana de observação da Etapa 4 (src/lib/rls-observe.ts): grava em
+ * `job_runs` pelo CLIENTE BASE, mesmo motivo do gravador acima. Desligada sem
+ * `RLS_OBSERVE=1`.
+ */
+export const observeQueryWithoutOrg = createRlsObserver((sql, ...params) => base.$executeRawUnsafe(sql, ...params));
 
 function guardGlobalClientInTransaction(what: string) {
   if (!insideInteractiveTransaction.getStore()) return;
@@ -141,10 +148,16 @@ export const prisma = base.$extends({
   name: "rls-tenant-context",
   client: { $transaction },
   query: {
-    $allOperations({ model, operation, args, query }) {
+    $allOperations(params) {
+      const { model, operation, args, query } = params;
       // Semana de observação da Etapa 4 (desligada sem RLS_OBSERVE=1): só
-      // registra, nunca altera a consulta. Ver src/lib/rls-observe.ts.
-      observeQueryWithoutOrg(model, operation, getCurrentOrgId());
+      // registra, nunca altera a consulta. Ver src/lib/rls-observe.ts. A pilha
+      // do momento da chamada vem do Prisma (`__internalParams.callsite`,
+      // interno e não tipado — o mesmo que ele usa nas mensagens de erro);
+      // sem ela o ponto de chamada sai "desconhecido". Melhor esforço: se o
+      // Prisma mudar isso, o teste tests/integration/rls-observe-db.test.ts acusa.
+      const callerStack = (params as { __internalParams?: { callsite?: { _error?: Error } } }).__internalParams?.callsite?._error?.stack;
+      void observeQueryWithoutOrg(model, operation, getCurrentOrgId(), callerStack);
       guardGlobalClientInTransaction(`${model ?? "raw"}.${operation}`);
       const orgId = currentOrgIdOrPlaceholder();
       return base

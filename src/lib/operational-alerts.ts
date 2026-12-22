@@ -55,7 +55,7 @@ const OVERFLOW_SQL = `
   ON CONFLICT DO NOTHING`;
 
 /** Mantém a função viva até a gravação terminar, quando roda na Vercel (mesmo mecanismo do `waitUntil` de @vercel/functions). */
-function keepAlive(promise: Promise<unknown>) {
+export function keepAlive(promise: Promise<unknown>) {
   try {
     const ctx = (globalThis as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } } | undefined>)[
       Symbol.for("@vercel/request-context")
