@@ -949,8 +949,16 @@ Recomendação: **(a) agora**, antes de qualquer push; **(b) depois** que a stag
 | Alerta: segredos configurados + disparo real com e-mail recebido | ✅ **CUMPRIDO** 16/11 20:12 UTC — 7 entregues, e-mails recebidos |
 | Alerta: gatilho confiável (cron-job.org + GitHub) | ✅ **CUMPRIDO** — cron-job.org batendo desde 16/11 20:35 UTC; GitHub configurado, workflow desativado até o merge |
 | Staging reconstruída por replay + mutação real da V3 contra ela | ✅ substituído em 2026-11-09: CI na imagem `supabase/postgres` faz o replay e roda as mutações (staging pausada) |
-| **Pooler em modo transação: contexto de organização sobrevive (novo, 2026-11-09)** | ⏳ script pronto e aprovado no CI (PgBouncer); falta o usuário rodar contra a produção pelo Supavisor. Nenhuma policy ativa antes desta prova |
+| **Pooler em modo transação: contexto de organização sobrevive (novo, 2026-11-09)** | ⚪ **DISPENSADO** (não cumprido) em 2026-12-22 — aprovado no CI (PgBouncer em modo transação, com controles negativos); a prova contra a produção não foi feita: a senha do `app_user` não é recuperável. Risco residual aceito: diferença PgBouncer × Supavisor |
 | **Etapa 4 inteira provada no CI (17 grupos, 84 tabelas, fronteira, reversão, desempenho)** | ✅ 2026-11-10, job `test-rls` — roteiro em `docs/RLS_ETAPA4_ROTEIRO_ATIVACAO.md`; correção da extensão do Prisma precisa estar no ar antes do Grupo 1 |
+
+---
+
+### 2026-12-22 — prova do pooler DISPENSADA; troca de senhas adiada; merge do PR #1
+
+**Decisão do usuário**: a prova do pooler contra a produção fica **pulada** — pré-requisito marcado como **DISPENSADO**, não como cumprido. Motivo: a senha do `app_user` não é recuperável (`DATABASE_URL` como *sensitive* na Vercel) e a prova já passou no CI, com PgBouncer em modo transação e controles negativos (contexto visível em toda a transação, sem vazamento, policy filtrando, reuso de conexão física comprovado, SET de sessão vazando como controle). **Risco residual aceito e registrado**: a diferença entre o PgBouncer do CI e o Supavisor da produção. Sinal a vigiar na ativação dos grupos: dado de outra organização aparecendo ou `42501` inesperado — primeira suspeita, essa diferença; reverter o grupo e rodar a prova contra a produção depois da troca de senha.
+
+**Troca das senhas do `app_user` e do `postgres`**: vira **manutenção programada, separada, depois da Etapa 4** (`docs/ROTEIRO_TROCA_SENHA_APP_USER.md` continua valendo para ela). Sem a troca, o merge do PR #1 tem como alvo de rollback o deploy de produção anterior ao merge (checklist atualizado; o "D1" deixou de existir).
 
 ---
 
@@ -970,8 +978,8 @@ Recomendação: **(a) agora**, antes de qualquer push; **(b) depois** que a stag
 
 | Credencial | Onde está configurada | Onde está guardada | Quem gerou / quando | Situação |
 |---|---|---|---|---|
-| Senha do `app_user` (Postgres) | Vercel `DATABASE_URL` (Production, *sensitive*) | **desconhecida** (Etapa 2.5) | desconhecido / set/2026 | ⏳ troca preparada — preencher esta linha depois do passo 7 do roteiro |
-| Senha do `postgres` (Postgres, migrations) | Vercel `DIRECT_URL` (Production, *sensitive*) | **desconhecida** | desconhecido | ⚠ mesmo buraco; não tocar na janela do `app_user`. Se precisar ler, é troca (Supabase → Settings → Database → reset da senha do banco + atualizar `DIRECT_URL`) — planejar à parte |
+| Senha do `app_user` (Postgres) | Vercel `DATABASE_URL` (Production, *sensitive*) | **desconhecida** (Etapa 2.5) | desconhecido / set/2026 | ⏳ troca **adiada** (2026-12-22): manutenção programada depois da Etapa 4 — preencher esta linha quando for feita |
+| Senha do `postgres` (Postgres, migrations) | Vercel `DIRECT_URL` (Production, *sensitive*) | **desconhecida** | desconhecido | ⚠ mesmo buraco. Troca **adiada** (2026-12-22): manutenção programada depois da Etapa 4, junto com a do `app_user` (Supabase → Settings → Database → reset da senha do banco + atualizar `DIRECT_URL`). Mais grave que a do `app_user`: sem ela válida não há deploy |
 | `JOB_ALERT_DISPATCH_TOKEN` | segredo da Edge Function, secret do GitHub, cron-job.org | a confirmar com o usuário | usuário / 16/11/2026 | ativo |
 | `RESEND_API_KEY` | segredo da Edge Function | painel do Resend (a chave pode ser recriada lá) — confirmar se há cópia | usuário / 16/11/2026 | ativo |
 | `CRON_SECRET` | Vercel (Production) | a confirmar | desconhecido | ativo |

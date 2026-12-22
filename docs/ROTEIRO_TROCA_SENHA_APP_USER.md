@@ -1,5 +1,7 @@
 # Roteiro — troca da senha do `app_user` de produção, prova do pooler e merge do PR #1
 
+> **ADIADO (decisão do usuário, 2026-12-22)**: a troca das senhas do `app_user` e do `postgres` virou **manutenção programada, separada, depois da Etapa 4**. A prova do pooler contra a produção foi **dispensada**, e o merge do PR #1 acontece sem esta janela (checklist do login com o alvo de rollback de volta ao deploy de produção anterior ao merge). Este roteiro continua válido para a manutenção programada — revisar as datas e o alvo de rollback quando ela for marcada.
+
 > Sessão única aprovada em 2026-11-17: **troca + redeploy (D1) → confirmação → prova do pooler → merge (D2)**, com o D1 como alvo de rollback do merge.
 > Motivo da troca: `DATABASE_URL` e `DIRECT_URL` estão como *sensitive* na Vercel (o valor não pode mais ser lido), e a senha do `app_user` não está registrada em lugar nenhum — o STATUS da Etapa 2.5 não diz quem a gerou nem onde ficou. A busca no repositório e em todo o histórico (163 commits) não a encontrou (sem achado de segurança).
 > **Só a `DATABASE_URL` usa o `app_user`. A `DIRECT_URL` é da role `postgres` (migrations no build) e NÃO é tocada.**
