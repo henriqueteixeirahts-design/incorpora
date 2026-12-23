@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
-import { getCurrentOrgId } from "@/lib/tenant-context";
+import { getCurrentOrgId, getCurrentRoute } from "@/lib/tenant-context";
 import { createRlsObserver } from "@/lib/rls-observe";
 import { callSiteFromStack, createOperationalAlertRecorder } from "@/lib/operational-alerts";
 
@@ -157,7 +157,7 @@ export const prisma = base.$extends({
       // sem ela o ponto de chamada sai "desconhecido". Melhor esforço: se o
       // Prisma mudar isso, o teste tests/integration/rls-observe-db.test.ts acusa.
       const callerStack = (params as { __internalParams?: { callsite?: { _error?: Error } } }).__internalParams?.callsite?._error?.stack;
-      void observeQueryWithoutOrg(model, operation, getCurrentOrgId(), callerStack);
+      void observeQueryWithoutOrg(model, operation, getCurrentOrgId(), callerStack, getCurrentRoute());
       guardGlobalClientInTransaction(`${model ?? "raw"}.${operation}`);
       const orgId = currentOrgIdOrPlaceholder();
       return base

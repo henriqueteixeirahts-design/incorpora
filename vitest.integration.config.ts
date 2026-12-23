@@ -17,7 +17,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/integration/**/*.test.ts"],
-    setupFiles: ["./tests/integration/setup.ts"],
+    setupFiles: ["./tests/setup-next-runtime.ts", "./tests/integration/setup.ts"],
     testTimeout: 20_000,
     fileParallelism: false,
   },

@@ -90,7 +90,7 @@ export function createRlsObserver(execute: Execute, options: ObserverOptions = {
   let day = "";
   const seen = new Set<string>(); // chaves já enviadas ao banco hoje (inclui o "__teto__")
 
-  async function write(key: string, entry: { model: string; operation: string; callSite: string }) {
+  async function write(key: string, entry: { model: string; operation: string; route?: string; callSite: string }) {
     const summary = { key, ...entry, firstSeenAt: new Date().toISOString() };
     const inserted = await execute(INSERT_SQL, JSON.stringify(summary), key, cap);
     if (inserted > 0) return;
@@ -105,7 +105,7 @@ export function createRlsObserver(execute: Execute, options: ObserverOptions = {
   }
 
   /** Disparar e esquecer: devolve uma promessa que nunca rejeita (para teste); quem chama não espera. */
-  return function observeQueryWithoutOrg(model: string | undefined, operation: string, orgId: string | null, callerStack?: string): Promise<void> {
+  return function observeQueryWithoutOrg(model: string | undefined, operation: string, orgId: string | null, callerStack?: string, route?: string | null): Promise<void> {
     try {
       if (orgId !== null || !model || EXCLUDED_MODELS.has(model) || !isRlsObserveEnabled()) return Promise.resolve();
       const today = (options.now?.() ?? new Date()).toISOString().slice(0, 10);
@@ -114,12 +114,15 @@ export function createRlsObserver(execute: Execute, options: ObserverOptions = {
         seen.clear();
       }
       const callSite = appCallSite(callerStack);
-      const key = `${model}|${operation}|${callSite}`;
+      // Rota do Next (ex.: "/cash-flow") quando houver: no build de produção o
+      // ponto de chamada colapsa num endereço do código minificado (medido em
+      // 2026-12-22), e a rota continua legível. Fora de requisição, formato antigo.
+      const key = route ? `${model}|${operation}|${route}|${callSite}` : `${model}|${operation}|${callSite}`;
       if (seen.has(key) || seen.has(RLS_OBSERVE_OVERFLOW_KEY)) return Promise.resolve();
       seen.add(key);
       if (seen.size > cap) seen.add(RLS_OBSERVE_OVERFLOW_KEY);
-      console.warn(JSON.stringify({ event: "rls-observe-no-org", model, operation, callSite }));
-      const promise = write(key, { model, operation, callSite }).catch((error: unknown) => {
+      console.warn(JSON.stringify({ event: "rls-observe-no-org", model, operation, route: route ?? null, callSite }));
+      const promise = write(key, { model, operation, ...(route ? { route } : {}), callSite }).catch((error: unknown) => {
         try {
           console.error(
             JSON.stringify({ event: "rls-observe-write-failed", model, operation, callSite, error: error instanceof Error ? error.message : String(error) }),
