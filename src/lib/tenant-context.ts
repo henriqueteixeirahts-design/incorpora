@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { workAsyncStorage } from "next/dist/server/app-render/work-async-storage.external";
 
 /**
  * RLS (docs/ESPEC_MULTITENANT_FUNDACOES.md, Pilar 2) — carrega o
@@ -29,8 +30,43 @@ import { AsyncLocalStorage } from "node:async_hooks";
  */
 const orgContextStorage = new AsyncLocalStorage<string>();
 
+/**
+ * Organização da REQUISIÇÃO do Next (achado de 2026-12-22, ver
+ * docs/STATUS_IMPLANTACAO.md, "contexto de organização não chega às
+ * páginas"). O `enterWith` feito dentro do `getAccessContext` NÃO volta pra
+ * página que fez `await requireAccessContext()` no runtime do Next (medido:
+ * em /cash-flow, 9 de 9 consultas sem organização), e com a semântica do
+ * Node 24 (`AsyncContextFrame`) não volta em lugar nenhum. Então a
+ * organização também fica amarrada ao objeto da requisição que o próprio
+ * Next abre com `.run()` no início de toda página, server action e rota de
+ * API (`workAsyncStorage` — o mesmo que `headers()`/`cookies()` usam), e que
+ * envolve tudo o que roda nela.
+ *
+ * - WeakMap por objeto de requisição: uma requisição nunca enxerga a de
+ *   outra; some junto com a requisição.
+ * - Prioridade: o contexto explícito (`withOrgContext`, jobs e testes)
+ *   vence; a requisição só preenche quando ele está vazio.
+ * - Fora de requisição (scripts, testes, cron fora do Next) não há objeto
+ *   de requisição: continua `null` (fail-closed).
+ * - API interna do Next (`next/dist/...`): se uma atualização mudar o
+ *   caminho, o import quebra o build; se mudar o comportamento, o teste
+ *   tests/integration/tenant-request-scope.test.ts e a observação acusam.
+ */
+const requestOrgIds = new WeakMap<object, string>();
+
+function currentRequest(): object | undefined {
+  return workAsyncStorage.getStore() ?? undefined;
+}
+
+/** Rota do Next em execução (ex.: "/cash-flow"), ou null fora de requisição. Usada pela observação do RLS. */
+export function getCurrentRoute(): string | null {
+  return workAsyncStorage.getStore()?.route ?? null;
+}
+
 export function setCurrentOrgId(organizationId: string) {
   orgContextStorage.enterWith(organizationId);
+  const request = currentRequest();
+  if (request) requestOrgIds.set(request, organizationId);
 }
 
 /**
@@ -60,5 +96,8 @@ export function withOrgContext<T>(organizationId: string, fn: () => T): T {
 
 /** `null` quando nenhuma requisição setou contexto ainda — a extensão do Prisma trata isso como "sem organização" (fail-closed, nunca abre RLS por omissão). */
 export function getCurrentOrgId(): string | null {
-  return orgContextStorage.getStore() ?? null;
+  const explicit = orgContextStorage.getStore();
+  if (explicit) return explicit;
+  const request = currentRequest();
+  return (request && requestOrgIds.get(request)) || null;
 }
