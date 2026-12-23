@@ -156,6 +156,20 @@
 }
 .inc-nav__user-name { font-size: var(--inc-fs-sm); font-weight: var(--inc-fw-medium); color: var(--inc-text-on-azul); }
 .inc-nav__user-role { font-size: var(--inc-fs-micro); color: #9fb6c4; }
+/* Botão Sair: texto visível e cor explícita (nunca herdada do fundo da barra). */
+.inc-nav__logout {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 9px;
+  font: inherit; font-size: var(--inc-fs-sm); font-weight: var(--inc-fw-medium);
+  color: var(--inc-text-on-azul);
+  background: transparent;
+  border: 1px solid var(--inc-nav-divider);
+  border-radius: var(--inc-radius-2);
+  cursor: pointer;
+}
+.inc-nav__logout:hover { background: var(--inc-nav-hover-bg); }
+.inc-nav__logout:focus-visible { outline: 2px solid var(--inc-text-on-azul); outline-offset: 2px; }
 
 /* ============ Botões ============ */
 .inc-btn {
